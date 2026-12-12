@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Attendance - Event Check-in</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap">
+    <h1>Attendance List</h1>
+    <p class="sub">Everyone who has entered, and what they have taken. Updates every 3 seconds.</p>
+
+    <div class="panel glass" style="margin-top:0">
+      <div class="toolbar">
+        <input type="text" id="search" placeholder="Search by name or ID..." autocomplete="off">
+        <span class="muted" id="count"></span>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>S.No</th><th>Name</th><th>Id</th><th>Entered</th><th>Lunch</th><th>Kit</th></tr>
+          </thead>
+          <tbody id="rows"><tr><td colspan="6" class="empty">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="nav.js"></script>
+  <script>
+    let all = [];
+
+    function pill(v) {
+      return '<span class="pill ' + (v === "yes" ? "yes" : "no") + '">' + esc(v) + "</span>";
+    }
+
+    function draw() {
+      const q = document.getElementById("search").value.trim().toLowerCase();
+      const list = all.filter(r =>
+        !q || r.name.toLowerCase().includes(q) || r.attendee_id.toLowerCase().includes(q));
+      document.getElementById("count").textContent = list.length + " of " + all.length + " shown";
+      document.getElementById("rows").innerHTML = list.length
+        ? list.map(r =>
+            "<tr><td>" + r.s_no + "</td><td>" + esc(r.name) + "</td><td>" + esc(r.attendee_id) + "</td>" +
+            "<td>" + pill(r.entered) + "</td><td>" + pill(r.lunch) + "</td><td>" + pill(r.kit) + "</td></tr>").join("")
+        : '<tr><td colspan="6" class="empty">' + (all.length ? "No match" : "Nobody has entered yet") + "</td></tr>";
+    }
+
+    async function load() {
+      try {
+        all = await (await fetch(api("/attendance"))).json();
+        draw();
+      } catch (e) {
+        document.getElementById("count").textContent = "Server not reachable";
+      }
+    }
+
+    document.getElementById("search").addEventListener("input", draw);
+    load();
+    setInterval(load, 3000);
+  </script>
+</body>
+</html>

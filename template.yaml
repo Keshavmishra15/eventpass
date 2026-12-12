@@ -1,0 +1,441 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Event Check-in and Attendance Tracker - single-table serverless architecture
+
+Parameters:
+  CognitoDomainPrefix:
+    Type: String
+    Description: Globally unique Cognito Hosted UI domain prefix (lowercase letters, numbers, hyphens).
+  QRHmacSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: Random secret of at least 32 characters used only by Lambda to sign attendee QR passes.
+  FrontendOrigin:
+    Type: String
+    Default: "*"
+    Description: Set to the CloudFront URL after first deployment for stricter CORS.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 15
+    MemorySize: 256
+    Environment:
+      Variables:
+        EVENTS_TABLE: !Ref EventManagementTable
+        QR_HMAC_SECRET: !Ref QRHmacSecret
+
+Resources:
+  EventManagementTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: EventManagementDB
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
+        - AttributeName: GSI3PK
+          AttributeType: S
+        - AttributeName: GSI3SK
+          AttributeType: S
+        - AttributeName: GSI4PK
+          AttributeType: S
+        - AttributeName: GSI4SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI2
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI3
+          KeySchema:
+            - AttributeName: GSI3PK
+              KeyType: HASH
+            - AttributeName: GSI3SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI4
+          KeySchema:
+            - AttributeName: GSI4PK
+              KeyType: HASH
+            - AttributeName: GSI4SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "${AWS::StackName}-users"
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 10
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+          RequireUppercase: true
+      Schema:
+        - Name: name
+          AttributeDataType: String
+          Mutable: true
+          Required: true
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: !Sub "${AWS::StackName}-web"
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email, profile]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs:
+        - http://localhost:8000/callback.html
+        - http://127.0.0.1:8000/callback.html
+        - http://localhost:5500/callback.html
+        - http://127.0.0.1:5500/callback.html
+        - !Sub "https://${WebDistribution.DomainName}/callback.html"
+      LogoutURLs:
+        - http://localhost:8000/index.html
+        - http://127.0.0.1:8000/index.html
+        - http://localhost:5500/index.html
+        - http://127.0.0.1:5500/index.html
+        - !Sub "https://${WebDistribution.DomainName}/index.html"
+
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Ref CognitoDomainPrefix
+      UserPoolId: !Ref UserPool
+
+  OrganiserGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: Organiser
+      Description: Full event administration access
+      UserPoolId: !Ref UserPool
+
+  VolunteerGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: Volunteer
+      Description: Assigned event scanning and claims
+      UserPoolId: !Ref UserPool
+
+  AttendeeGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: Attendee
+      Description: Personal pass and attendance access
+      UserPoolId: !Ref UserPool
+
+  ApiAccessLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+
+  CheckinApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      AccessLogSettings:
+        DestinationArn: !GetAtt ApiAccessLogGroup.Arn
+        Format: '{"requestId":"$context.requestId","sourceIp":"$context.identity.sourceIp","routeKey":"$context.routeKey","status":"$context.status"}'
+      CorsConfiguration:
+        AllowOrigins: [!Ref FrontendOrigin, "http://localhost:8000", "http://localhost:5500"]
+        AllowMethods: [GET, POST, PATCH, PUT, DELETE, OPTIONS]
+        AllowHeaders: [Authorization, Content-Type]
+        MaxAge: 600
+      Auth:
+        Authorizers:
+          JwtAuthorizer:
+            IdentitySource: "$request.header.Authorization"
+            JwtConfiguration:
+              Audience:
+                - !Ref UserPoolClient
+              Issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: app.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref EventManagementTable
+      Events:
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /health
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        Me:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /me
+            Method: GET
+            Auth:
+              Authorizer: JwtAuthorizer
+        QR:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /qr
+            Method: GET
+            Auth:
+              Authorizer: JwtAuthorizer
+        EventsGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /events
+            Method: GET
+            Auth:
+              Authorizer: JwtAuthorizer
+        EventsPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /events
+            Method: POST
+            Auth:
+              Authorizer: JwtAuthorizer
+        EventGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /events/{eventId}
+            Method: GET
+            Auth:
+              Authorizer: JwtAuthorizer
+        EventPatch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /events/{eventId}
+            Method: PATCH
+            Auth:
+              Authorizer: JwtAuthorizer
+        EventDelete:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /events/{eventId}
+            Method: DELETE
+            Auth:
+              Authorizer: JwtAuthorizer
+        SessionsPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /events/{eventId}/sessions
+            Method: POST
+            Auth:
+              Authorizer: JwtAuthorizer
+        RegistrationPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /events/{eventId}/registrations
+            Method: POST
+            Auth:
+              Authorizer: JwtAuthorizer
+        RegistrationGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /events/{eventId}/registrations
+            Method: GET
+            Auth:
+              Authorizer: JwtAuthorizer
+        VolunteerAssign:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /events/{eventId}/volunteers
+            Method: POST
+            Auth:
+              Authorizer: JwtAuthorizer
+        AttendanceGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /events/{eventId}/attendance
+            Method: GET
+            Auth:
+              Authorizer: JwtAuthorizer
+        ScanPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /scan
+            Method: POST
+            Auth:
+              Authorizer: JwtAuthorizer
+        StatsGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /stats
+            Method: GET
+            Auth:
+              Authorizer: JwtAuthorizer
+        MyAttendance:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /me/attendance
+            Method: GET
+            Auth:
+              Authorizer: JwtAuthorizer
+        MyProgress:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /me/progress
+            Method: GET
+            Auth:
+              Authorizer: JwtAuthorizer
+        AttendeesGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /attendees
+            Method: GET
+            Auth:
+              Authorizer: JwtAuthorizer
+        AttendeeGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /attendees/{attendeeId}
+            Method: GET
+            Auth:
+              Authorizer: JwtAuthorizer
+        AttendeePatch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /attendees/{attendeeId}
+            Method: PATCH
+            Auth:
+              Authorizer: JwtAuthorizer
+        MyProfilePatch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CheckinApi
+            Path: /me
+            Method: PATCH
+            Auth:
+              Authorizer: JwtAuthorizer
+
+  ApiFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    DependsOn: ApiFunction
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${ApiFunction}"
+      RetentionInDays: 7
+
+  WebBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  WebOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AWS::StackName}-oac"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  WebDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        Origins:
+          - Id: web
+            DomainName: !GetAtt WebBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt WebOAC.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: web
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+
+  WebBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WebBucket
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "${WebBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${WebDistribution}"
+
+Outputs:
+  ApiUrl:
+    Value: !Sub "https://${CheckinApi}.execute-api.${AWS::Region}.amazonaws.com"
+  WebUrl:
+    Value: !Sub "https://${WebDistribution.DomainName}"
+  WebBucketName:
+    Value: !Ref WebBucket
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  CognitoHostedUi:
+    Value: !Sub "https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com"
+  DynamoDBTableName:
+    Value: !Ref EventManagementTable

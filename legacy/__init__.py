@@ -1,0 +1,1 @@
+"""Preserved original local prototype."""

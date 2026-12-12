@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in - EventPass</title><link rel="stylesheet" href="style.css"></head><body><main class="wrap narrow"><div class="hero"><span class="badge glass">AWS Archathon 2026</span><h1>Welcome to EventPass</h1><p class="sub">Sign in with your account. You are taken to the dashboard for your role.</p></div>
+<section class="panel glass" id="cognitoPanel"><h2>Sign in</h2><p class="muted">Your account is managed securely by Amazon Cognito.</p><button class="btn full" id="signIn">Continue with secure sign in</button><p id="error" class="error"></p><p id="roleHelp" class="hint"></p></section>
+<section class="panel glass" id="localPanel" hidden><div class="login-tabs"><button class="on" id="tabIn">Sign in</button><button id="tabUp">Attendee sign up</button></div>
+<form id="loginForm" class="login-form"><label>Email<input name="email" type="email" required autocomplete="username" placeholder="you@example.com"></label><label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Password"></label><button class="btn full" type="submit">Sign in</button></form>
+<form id="signupForm" class="login-form" hidden><label>Full name<input name="name" required maxlength="120"></label><label>Email<input name="email" type="email" required></label><label>Password (min 6 characters)<input name="password" type="password" minlength="6" required autocomplete="new-password"></label><button class="btn full" type="submit">Create attendee account</button><p class="hint">Volunteer and organiser accounts are created by an organiser (Users page).</p></form>
+<p id="localError" class="error"></p></section></main><script src="config.js"></script><script src="auth.js"></script><script>
+function goHome(u){location.replace(u.role.toLowerCase()+'-dashboard.html');}
+const u0=Auth.currentUser();if(u0&&u0.role!=='Unassigned')goHome(u0);
+if(new URLSearchParams(location.search).get('error')==='role')document.getElementById('roleHelp').textContent='Your account is signed in but has no EventPass role yet. Ask the organiser to add you to the Organiser, Volunteer or Attendee Cognito group.';
+document.getElementById('signIn').onclick=()=>Auth.login().catch(e=>document.getElementById('error').textContent=e.message);
+if(Auth.isLocal()){
+  document.getElementById('cognitoPanel').hidden=true;document.getElementById('localPanel').hidden=false;
+  const err=document.getElementById('localError'),fi=document.getElementById('loginForm'),fu=document.getElementById('signupForm');
+  const tab=up=>{fi.hidden=up;fu.hidden=!up;document.getElementById('tabIn').classList.toggle('on',!up);document.getElementById('tabUp').classList.toggle('on',up);err.textContent='';};
+  document.getElementById('tabIn').onclick=()=>tab(false);document.getElementById('tabUp').onclick=()=>tab(true);
+  fi.onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(fi).entries());try{goHome(await Auth.localLogin(f.email,f.password));}catch(x){err.textContent=x.message;}};
+  fu.onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(fu).entries());try{goHome(await Auth.localSignup(f.name,f.email,f.password));}catch(x){err.textContent=x.message;}};
+}
+</script></body></html>

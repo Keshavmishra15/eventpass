@@ -1,0 +1,114 @@
+[
+  {
+    "sub": "organiser-1",
+    "name": "Demo Organiser",
+    "email": "organiser@example.com",
+    "role": "Organiser",
+    "pw": "e1ae6b56fe76ecc0$161f0a6e59ea3405390dce867e6f6fb2aeaaa44b815530b8fce77f72d93a857d"
+  },
+  {
+    "sub": "volunteer-1",
+    "name": "Demo Volunteer",
+    "email": "volunteer@example.com",
+    "role": "Volunteer",
+    "pw": "77f9cffdf0415b9f$29b8868fa6df9bbf8c2df101bc5d335d12a299336bf4edbedb7e4529300447a3"
+  },
+  {
+    "sub": "A1",
+    "name": "eklavya",
+    "role": "Attendee",
+    "email": "eklavya.upadhyay16@gmail.com",
+    "college": "IIST",
+    "pw": "0f93c6a94e08c78d$5c855683f8dd05c64aba318b84de35b368eb9cf5f2d06a7cce3dca1bdf2dae14"
+  },
+  {
+    "sub": "A2",
+    "name": "Ravi",
+    "role": "Attendee",
+    "email": "a2@example.com",
+    "college": "IIST",
+    "pw": "714f6bf91f8484d2$31315c075998c804f3d61a57d7e2bbd62d08f1c577945badb53fd3d34f55699f"
+  },
+  {
+    "sub": "A3",
+    "name": "Meena",
+    "role": "Attendee",
+    "email": "a3@example.com",
+    "college": "IIST",
+    "pw": "f1e4fc91e6e021f0$c5a202e9be60de0b3b8d69009b063d27c211641ed651ccf6b4f28d0173b560d3"
+  },
+  {
+    "sub": "A4",
+    "name": "Halchal Singh",
+    "role": "Attendee",
+    "email": "a4@example.com",
+    "college": "IIST",
+    "pw": "84b91307bf691bd0$c8ca6b3c8380c976d7c7e1b66315747416ae90a4afa67afd081498144e34eabf"
+  },
+  {
+    "sub": "A5",
+    "name": "Keshav Mishra",
+    "role": "Attendee",
+    "email": "a5@example.com",
+    "college": "IIST",
+    "pw": "894a6595e33e97c5$fb1b0998bab7c277505c3cffc94717f9755f2cf928f1ce645fd491c54473ce67"
+  },
+  {
+    "sub": "A6",
+    "name": "Avni Sharma",
+    "role": "Attendee",
+    "email": "a6@example.com",
+    "college": "IIST",
+    "pw": "ce3297c789892cc7$604c0c1da40f54126b2ad446038e0b221add9dac9e75c49a12afdfda1881dd4f"
+  },
+  {
+    "sub": "A7",
+    "name": "Pulkit Gupta",
+    "role": "Attendee",
+    "email": "a7@example.com",
+    "college": "IIST",
+    "pw": "d8a52ceebae39105$b29f6d67401c2aea24b5aca0746ccc36706202e0e2424103ffb80dd7c9fd5361"
+  },
+  {
+    "sub": "attendee-9b50fa",
+    "name": "KESHAV MISHRA",
+    "email": "badalmishra5656@gmail.com",
+    "role": "Attendee",
+    "pw": "d18766d2976c4f35$aefbe3555b6799b06be69421db721cc4582083bceb747f3946bfc53732b62302"
+  },
+  {
+    "sub": "attendee-48569a",
+    "name": "Eklavya Upadhyay",
+    "email": "eklavya.upadhyay16@gmail.com",
+    "role": "Attendee",
+    "pw": "7f4b81dad2305f9e$90caf992eaac8b8dbb8e3aafbe447b4ab4660e32797aa52ee937a8802dee7bfc"
+  },
+  {
+    "sub": "attendee-205e58",
+    "name": "nitya upadhyay",
+    "email": "iavnishrama23@gmail.com",
+    "role": "Attendee",
+    "pw": "cc7544b3999e8c1a$8b6fa30c3027145b982ad73ba28e42604e7559e9f0eb0056c02e80e7c1826e0a"
+  },
+  {
+    "sub": "attendee-674ff8",
+    "name": "pulkit ji",
+    "email": "abcd@example.com",
+    "role": "Attendee",
+    "pw": "4b885d7bb4dffd8d$3211e581be3eed1bb57a92dbbcb838fcb9209933b4e8ac4b937b5980d036da81"
+  },
+  {
+    "sub": "attendee-2b2dec",
+    "name": "ayush",
+    "email": "ayush@ayush.com",
+    "role": "Attendee",
+    "pw": "cb8b094ed5419f60$daa6f0d05e2882feb3c3e5a3caa2be06e19a47caeb6a0ca7ea844f3472c6c4d4"
+  },
+  {
+    "sub": "attendee-76b89d",
+    "name": "eklavya",
+    "email": "ayush@eklavya.com",
+    "role": "Attendee",
+    "pw": "babe480851234bcb$b02f12b2e810303dfdfcda7a2f38e8b6c2ad009cc60bcac7fe0616eb91eba301"
+  }
+]

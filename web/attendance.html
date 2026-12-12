@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Event Attendance</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="app-shell">
+        <aside class="sidebar"><a class="brand" href="organiser-dashboard.html">✦ EventPass</a><span
+                class="role-tag">REPORTS</span>
+            <nav><a href="organiser-dashboard.html">Overview</a><a href="events.html">Events</a><a
+                    href="attendees.html">Attendees</a><a class="active" href="attendance.html">Attendance</a><a
+                    href="scan.html">Scanner</a></nav><button class="nav-logout" onclick="Auth.logout()">Sign
+                out</button>
+        </aside>
+        <main class="main-content">
+            <header class="topbar">
+                <div>
+                    <p class="eyebrow">ATTENDANCE REPORT</p>
+                    <h1>Attendance sheet</h1>
+                    <p class="muted">Event registrations, entry and benefit collection.</p>
+                </div>
+            </header>
+            <section class="panel glass">
+                <div class="toolbar"><label class="grow">Event<select id="eventSelect">
+                            <option value="">Select event</option>
+                        </select></label><input id="search" type="text" placeholder="Search attendee name or ID"><button
+                        class="btn secondary" id="export">Export CSV</button></div>
+                <div class="tbl-wrap">
+                    <table class="tbl">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Attendee</th>
+                                <th>Attendee ID</th>
+                                <th>Session</th>
+                                <th>Entry</th>
+                                <th>Check-in time</th>
+                                <th>Lunch</th>
+                                <th>Kit</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rows">
+                            <tr>
+                                <td colspan="8" class="empty">Choose an event to load attendance.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="hint" id="summary"></p>
+            </section>
+        </main>
+    </div>
+    <script src="config.js"></script>
+    <script src="auth.js"></script>
+    <script>
+        const me = Auth.requireRole(['Organiser', 'Volunteer']); let records = []; const sel = document.getElementById('eventSelect'); const qid = new URLSearchParams(location.search).get('eventId'); function pill(v) { return `<span class="status-tag ${v ? 'success' : 'pending'}">${v ? 'Yes' : 'No'}</span>`; } function draw() { const q = document.getElementById('search').value.toLowerCase(); const list = records.filter(x => !q || String(x.name || '').toLowerCase().includes(q) || String(x.attendee_id || '').toLowerCase().includes(q)); document.getElementById('rows').innerHTML = list.length ? list.map((x, i) => `<tr><td>${i + 1}</td><td>${Auth.esc(x.name)}</td><td>${Auth.esc(x.attendee_id)}</td><td>${Auth.esc(x.session_id)}</td><td>${pill(x.entered)}</td><td>${Auth.esc(Auth.fmtTime(x.checked_in_at))}</td><td>${pill(x.lunch)}</td><td>${pill(x.kit)}</td></tr>`).join('') : '<tr><td colspan="8" class="empty">No matching attendees.</td></tr>'; document.getElementById('summary').textContent = `${list.length} of ${records.length} registered attendees shown.`; }
+        async function loadEvent() { if (!sel.value) return; try { const d = await Auth.request('/events/' + encodeURIComponent(sel.value) + '/attendance'); records = d.attendees || []; draw(); } catch (e) { Auth.toast(e.message, 'error'); } }
+        async function init() { try { const d = await Auth.request('/events'); sel.innerHTML = '<option value="">Select event</option>' + (d.events || []).map(x => `<option value="${Auth.esc(x.event_id)}">${Auth.esc(x.name)} · ${Auth.esc(x.date || '')}</option>`).join(''); if (qid) { sel.value = qid; loadEvent(); } } catch (e) { Auth.toast(e.message, 'error'); } }
+        sel.onchange = loadEvent; document.getElementById('search').oninput = draw; document.getElementById('export').onclick = () => { const header = ['Name', 'Attendee ID', 'Session', 'Entered', 'Checked in at', 'Lunch', 'Kit']; const rows = records.map(x => [x.name, x.attendee_id, x.session_id, x.entered, x.checked_in_at, x.lunch, x.kit]); const csv = [header, ...rows].map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'attendance-' + (sel.value || 'event') + '.csv'; a.click(); URL.revokeObjectURL(a.href); }; if (me) init(); setInterval(() => { if (sel.value) loadEvent(); }, 10000);
+    </script>
+</body>
+
+</html>

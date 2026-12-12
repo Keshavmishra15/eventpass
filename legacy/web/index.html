@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Event Check-in and Attendance Tracker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <span class="badge glass">AWS Archathon 2026</span>
+      <h1>Event Check-in &amp; Attendance Tracker</h1>
+      <p class="sub">One QR pass per attendee. Every benefit claimed only once.</p>
+    </div>
+
+    <!-- live numbers -->
+    <div class="stats three">
+      <div class="stat glass"><div class="num" id="sReg">-</div><div class="label">Registered</div></div>
+      <div class="stat glass good"><div class="num" id="sIn">-</div><div class="label">Entered</div></div>
+      <div class="stat glass bad"><div class="num" id="sBlk">-</div><div class="label">Blocked tries</div></div>
+    </div>
+
+    <!-- three big icon cards -->
+    <div class="cards">
+      <a class="card glass" href="scan.html">
+        <div class="big-icon"><span data-icon="scan"></span></div>
+        <h3>Scanner</h3>
+        <p>Scan a QR pass for entry, lunch or kit. Instant green, red or amber result.</p>
+      </a>
+      <a class="card glass" href="dashboard.html">
+        <div class="big-icon"><span data-icon="dash"></span></div>
+        <h3>Dashboard</h3>
+        <p>Live counts and the latest blocked scans, updated every few seconds.</p>
+      </a>
+      <a class="card glass" href="attendance.html">
+        <div class="big-icon"><span data-icon="list"></span></div>
+        <h3>Attendance List</h3>
+        <p>Who has entered and who has taken lunch and kit. Searchable.</p>
+      </a>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="nav.js"></script>
+  <script>
+    async function load() {
+      try {
+        const s = await (await fetch(api("/stats"))).json();
+        document.getElementById("sReg").textContent = s.registered;
+        document.getElementById("sIn").textContent = s.claimed.entry || 0;
+        document.getElementById("sBlk").textContent = s.blocked_attempts;
+      } catch (e) { /* server not reachable: keep dashes */ }
+    }
+    load();
+    setInterval(load, 3000);
+  </script>
+</body>
+</html>

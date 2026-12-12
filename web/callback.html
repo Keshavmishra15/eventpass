@@ -1,0 +1,3 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Signing in</title><link rel="stylesheet" href="style.css"></head><body><main class="wrap narrow"><section class="panel glass"><h1>Completing sign in</h1><p id="status" class="sub">Please wait…</p></section></main><script src="config.js"></script><script src="auth.js"></script><script>
+(async()=>{try{const u=await Auth.finishLogin();document.getElementById('status').textContent='Signed in. Redirecting…';if(u.role==='Unassigned'){location.replace('login.html?error=role');return;}location.replace(u.role.toLowerCase()+'-dashboard.html');}catch(e){document.getElementById('status').textContent=e.message;}})();
+</script></body></html>

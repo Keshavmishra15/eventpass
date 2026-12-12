@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scanner - Event Check-in</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap" style="max-width:560px">
+    <h1>Scanner</h1>
+    <p class="sub">Pick the counter, then scan the QR pass.</p>
+
+    <div class="seg glass" id="seg">
+      <button data-b="entry" class="on">Entry</button>
+      <button data-b="lunch">Lunch</button>
+      <button data-b="kit">Kit</button>
+    </div>
+
+    <div class="cam glass"><div id="reader"></div></div>
+
+    <div class="result" id="result">
+      <span class="icon">&#9638;</span>
+      Waiting for scan...
+    </div>
+
+    <div class="manual glass">
+      <input type="text" id="manualId" placeholder="Camera not working? Type ID, e.g. A1" autocomplete="off">
+      <button class="btn" id="manualBtn">Check</button>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="nav.js"></script>
+  <script src="html5-qrcode.min.js"></script>
+  <script>
+    let busy = false;
+    let benefit = "entry";
+
+    // counter buttons (remembered if the browser allows it)
+    try { benefit = localStorage.getItem("counter") || "entry"; } catch (e) {}
+    const buttons = document.querySelectorAll("#seg button");
+    function pick(b) {
+      benefit = b;
+      buttons.forEach(x => x.classList.toggle("on", x.dataset.b === b));
+      try { localStorage.setItem("counter", b); } catch (e) {}
+    }
+    buttons.forEach(x => x.addEventListener("click", () => pick(x.dataset.b)));
+    pick(benefit);
+
+    function show(color, message) {
+      const box = document.getElementById("result");
+      const icons = { green: "&#10003;", red: "&#10005;", amber: "!" };
+      box.className = "result " + color;
+      box.innerHTML = '<span class="icon">' + (icons[color] || "") + "</span>" + esc(message);
+    }
+
+    async function sendClaim(id) {
+      id = (id || "").trim();
+      if (!id || busy) return;
+      busy = true;
+      try {
+        const res = await fetch(api("/claim"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ attendee_id: id, benefit: benefit })
+        });
+        const data = await res.json();
+        show(data.result, data.message);
+      } catch (e) {
+        show("amber", "Server not reachable");
+      }
+      setTimeout(() => { busy = false; }, 2500);
+    }
+
+    document.getElementById("manualBtn").addEventListener("click", () => {
+      const box = document.getElementById("manualId");
+      sendClaim(box.value);
+      box.value = "";
+    });
+    document.getElementById("manualId").addEventListener("keydown", e => {
+      if (e.key === "Enter") document.getElementById("manualBtn").click();
+    });
+
+    // camera
+    try {
+      const scanner = new Html5Qrcode("reader");
+      scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: 220 }, text => sendClaim(text))
+             .catch(() => show("amber", "Camera not available. Type the ID below."));
+    } catch (e) {
+      show("amber", "Scanner not loaded. Type the ID below.");
+    }
+  </script>
+</body>
+</html>

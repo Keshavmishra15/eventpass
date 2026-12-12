@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard - Event Check-in</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap">
+    <h1>Dashboard</h1>
+    <p class="sub">Live counts. Updates every 3 seconds. <span id="updated"></span></p>
+
+    <div class="stats">
+      <div class="stat glass"><div class="num" id="sReg">-</div><div class="label">Registered</div></div>
+      <div class="stat glass good"><div class="num" id="sIn">-</div><div class="label">Entered</div></div>
+      <div class="stat glass"><div class="num" id="sLunch">-</div><div class="label">Lunch given</div></div>
+      <div class="stat glass"><div class="num" id="sKit">-</div><div class="label">Kits given</div></div>
+      <div class="stat glass bad"><div class="num" id="sBlk">-</div><div class="label">Blocked tries</div></div>
+    </div>
+
+    <div class="panel glass">
+      <h2>Progress</h2>
+      <div class="muted">Entered out of registered <span id="pIn"></span></div>
+      <div class="bar"><span id="bIn" style="width:0%"></span></div>
+      <div class="muted" style="margin-top:14px">Lunch taken out of entered <span id="pLunch"></span></div>
+      <div class="bar"><span id="bLunch" style="width:0%"></span></div>
+      <div class="muted" style="margin-top:14px">Kits taken out of entered <span id="pKit"></span></div>
+      <div class="bar"><span id="bKit" style="width:0%"></span></div>
+    </div>
+
+    <div class="panel glass">
+      <h2>Blocked scans (latest 20)</h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Time</th><th>Id</th><th>Counter</th><th>Reason</th></tr></thead>
+          <tbody id="blockedRows"><tr><td colspan="4" class="empty">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="nav.js"></script>
+  <script>
+    function setBar(barId, textId, part, whole) {
+      const pct = whole > 0 ? Math.round((part / whole) * 100) : 0;
+      document.getElementById(barId).style.width = pct + "%";
+      document.getElementById(textId).textContent = "(" + part + " / " + whole + ", " + pct + "%)";
+    }
+
+    async function load() {
+      try {
+        const s = await (await fetch(api("/stats"))).json();
+        const entered = s.claimed.entry || 0, lunch = s.claimed.lunch || 0, kit = s.claimed.kit || 0;
+        document.getElementById("sReg").textContent = s.registered;
+        document.getElementById("sIn").textContent = entered;
+        document.getElementById("sLunch").textContent = lunch;
+        document.getElementById("sKit").textContent = kit;
+        document.getElementById("sBlk").textContent = s.blocked_attempts;
+        setBar("bIn", "pIn", entered, s.registered);
+        setBar("bLunch", "pLunch", lunch, entered);
+        setBar("bKit", "pKit", kit, entered);
+
+        const blocked = await (await fetch(api("/blocked"))).json();
+        document.getElementById("blockedRows").innerHTML = blocked.length
+          ? blocked.map(r =>
+              "<tr><td>" + new Date(r.at.replace(" ", "T") + "Z").toLocaleTimeString() + "</td>" +
+              "<td>" + esc(r.attendee_id) + "</td><td>" + esc(r.benefit) + "</td>" +
+              "<td>" + esc(r.message) + "</td></tr>").join("")
+          : '<tr><td colspan="4" class="empty">No blocked scans yet</td></tr>';
+
+        document.getElementById("updated").textContent = "Last update: " + new Date().toLocaleTimeString();
+      } catch (e) {
+        document.getElementById("updated").textContent = "Server not reachable";
+      }
+    }
+    load();
+    setInterval(load, 3000);
+  </script>
+</body>
+</html>
